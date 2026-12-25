@@ -27,8 +27,6 @@ import argparse
 import base64
 import hashlib
 import json
-import math
-import re
 import sys
 from dataclasses import dataclass
 from functools import cache
@@ -84,8 +82,6 @@ class Tuning:
     # units, with this much jitter so a region's passages don't start on one point.
     region_scale: float = 10.0
     region_jitter: float = 0.5
-    # Radius step (map units) for fanning out skills that land on the same point.
-    coincident_spread: float = 0.018
 
 
 TUNING = Tuning()
@@ -110,14 +106,12 @@ class Passage(TypedDict, total=False):
     theme: int | None  # index into the themes; None for untagged passages (facts, the BSc)
     x: float | None
     y: float | None
-    tokens: int  # MiniLM WordPiece tokens in `text`
 
 
 class Theme(TypedDict):
     key: str  # what cv.json tags items with
     name: str
     summary: str
-    color: str
 
 
 # ---------------------------------------------------------------- inputs
@@ -228,7 +222,7 @@ def load_tokenizer(encoder: Encoder = ENCODER):
     from tokenizers import Tokenizer
 
     tokenizer = Tokenizer.from_file(model_file(encoder, "tokenizer.json"))
-    # The shipped tokenizer.json pads and truncates to 128 tokens; counting needs the raw split.
+    # The shipped tokenizer.json pads and truncates to 128 tokens; embed() sets its own limits.
     tokenizer.no_padding()
     tokenizer.no_truncation()
     return tokenizer
@@ -331,83 +325,6 @@ def region_starts(vectors: NDArray[np.float32], themes: NDArray[np.int_]) -> NDA
     return (places[index] + jitter).astype(np.float32)
 
 
-# ---------------------------------------------------------------- labels
-
-
-def skill_labels(cv: dict[str, Any], passages: list[Passage]) -> list[dict[str, Any]]:
-    """Place each skill from cv.json's skills lists among the evidence for it in its own theme.
-
-    Only the curated skills are labelled (a role's full tech list stays in the CV). A skill
-    takes the theme of the list it's in, and only that theme's drawn passages count as
-    evidence, so when the page zooms to a theme every one of its skills is in frame.
-
-    Evidence, in order of preference:
-      1. passages in the theme that name it (bullets, role context, education);
-      2. the theme's bullet points from roles that list it as a tool (or the role's
-         context, for a role with no bullets).
-    A skill with neither sits at the centre of its theme, with no evidence passages.
-    """
-    on_map = [p for p in passages if p.get("x") is not None]
-    skill_passages = [p for p in passages if p["kind"] == "skills"]  # one per cv.json skills entry, in order
-    skills = cv.get("skills", [])
-    theme_of = {term: p["theme"] for p, skill in zip(skill_passages, skills, strict=True) for term in skill["items"]}
-    labels = []
-    for term, theme in theme_of.items():
-        mine = [p for p in on_map if p["theme"] == theme]
-        if not mine:
-            continue  # nothing drawn in this theme, so nowhere honest to put it
-        pattern = re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE)
-        hits = [p for p in mine if pattern.search(p["text"])]
-        if not hits:
-            for role in cv["roles"]:
-                if term in role["tech"]:
-                    kind = "point" if role["points"] else "context"
-                    hits += [p for p in mine if p["kind"] == kind and p["source"] == f"{role['title']}, {role['org']}"]
-        placed_by = hits or mine
-        labels.append(
-            {
-                "term": term,
-                "x": round(sum(p["x"] for p in placed_by) / len(placed_by), 4),
-                "y": round(sum(p["y"] for p in placed_by) / len(placed_by), 4),
-                "theme": theme,
-                "passages": [p["id"] for p in hits],
-            }
-        )
-    return spread_coincident(labels, TUNING.coincident_spread)
-
-
-GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))
-
-
-def spread_coincident(labels: list[dict[str, Any]], step: float) -> list[dict[str, Any]]:
-    """Fan out labels that share a position on a small golden-angle spiral around it.
-
-    Skills with the same evidence (e.g. several listed only in one skills group)
-    would otherwise sit on one pixel and could never be labelled apart. Labels
-    alone at their position are left untouched; the spread is a few thousandths
-    of the map, so each stays beside its evidence.
-    """
-    groups: dict[tuple[float, float], list[dict[str, Any]]] = {}
-    for label in labels:
-        groups.setdefault((label["x"], label["y"]), []).append(label)
-    for (x, y), group in groups.items():
-        if len(group) < 2:
-            continue
-        for k, label in enumerate(group):
-            radius = step * math.sqrt(k + 0.5)
-            label["x"] = round(x + radius * math.cos(k * GOLDEN_ANGLE), 4)
-            label["y"] = round(y + radius * math.sin(k * GOLDEN_ANGLE), 4)
-    return labels
-
-
-def wordpieces(text: str, tokenizer) -> list[str]:
-    """The WordPiece split of `text` (no special tokens), e.g. ['muhammad', 'u', '##zai', '##r']."""
-    pieces = tokenizer.encode(text, add_special_tokens=False).tokens
-    if "[PAD]" in pieces:
-        raise RuntimeError("Tokenizer is padding; token counts would be wrong. Call load_tokenizer().")
-    return pieces
-
-
 def quantise(vectors: NDArray[np.float32]) -> str:
     """Unit vectors as base64 int8 (value * 127): a quarter of the size, ranking unchanged."""
     import numpy as np
@@ -423,7 +340,6 @@ def build(cv: dict[str, Any], themes: list[Theme]) -> dict[str, Any]:
 
     passages = collect_passages(cv, themes)
     vectors = embed([p["text"] for p in passages])
-    tokenizer = load_tokenizer()
 
     on_map = np.array([is_drawn(p) for p in passages])
     map_passages = [p for p, shown in zip(passages, on_map, strict=True) if shown]
@@ -434,22 +350,14 @@ def build(cv: dict[str, Any], themes: list[Theme]) -> dict[str, Any]:
     for p in passages:
         p.setdefault("x", None)
         p.setdefault("y", None)
-        p["tokens"] = len(wordpieces(p["text"], tokenizer))  # for the page's reading meter
 
     return {
         "generated": "by ml/build_map.py; do not edit by hand",
         "sourceHash": source_hash(*input_paths()),
         "model": {**model_info(ENCODER), "dims": int(vectors.shape[1])},
-        "themes": [
-            {"id": i, **theme, "size": sum(p["theme"] == i for p in map_passages)} for i, theme in enumerate(themes)
-        ],
+        "themes": [{"id": i, **theme} for i, theme in enumerate(themes)],
         "passages": passages,
-        "labels": skill_labels(cv, passages),
         "vectors": quantise(vectors),
-        "introTokens": {
-            "name": wordpieces(cv["person"]["name"], tokenizer),
-            "line": wordpieces(cv["person"]["line"], tokenizer),
-        },
     }
 
 
@@ -475,9 +383,10 @@ def check(out_path: Path) -> int:
 
 
 def report(data: dict[str, Any], out_path: Path) -> None:
-    print(f"Wrote {out_path.relative_to(ROOT)}: {len(data['passages'])} passages, {len(data['labels'])} skills")
+    print(f"Wrote {out_path.relative_to(ROOT)}: {len(data['passages'])} passages")
     for t in data["themes"]:
-        print(f"  {t['size']:>2} passages  {t['name']}")
+        size = sum(p["theme"] == t["id"] and p["x"] is not None for p in data["passages"])
+        print(f"  {size:>2} passages  {t['name']}")
 
 
 def main(argv: list[str] | None = None) -> int:

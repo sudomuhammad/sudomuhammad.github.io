@@ -18,7 +18,7 @@ export interface Role {
   end: string;
   theme: ThemeKey;
   context: string;
-  /** `title` is the short name drawn on the map; `text` is the bullet as written. A point takes the role's theme unless it names one. */
+  /** `title` is the short name beside its peak; `text` is the bullet as written. A point takes the role's theme unless it names one. */
   points: { title: string; text: string; theme?: ThemeKey }[];
   tech: string[];
 }

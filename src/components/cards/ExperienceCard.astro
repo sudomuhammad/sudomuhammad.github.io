@@ -1,9 +1,8 @@
 ---
-// Every role and degree on one card. Pointing at a role
-// rings its work on the map; the detail of each role is in the Work sections above.
+// Every role and degree together. Pointing at a role lights
+// the peaks that came from it; the detail of each role is in the Work sections above.
 import { period, type Education } from '../../data/cv';
 import type { RoleEntry } from '../../data/story';
-import Card from '../Card.astro';
 import Pointables from '../Pointables.astro';
 
 interface Props {
@@ -22,9 +21,8 @@ const items = roles.map(({ role }) => ({
 }));
 ---
 
-<Card labelledby={headingId}>
   <h2 id={headingId}>{title}</h2>
-  <p class="lede">{lede}</p>
+  <p class="lede land-only">{lede}</p>
   <Pointables items={items} compact />
   <h3>Education</h3>
   <ul class="degrees">
@@ -39,11 +37,19 @@ const items = roles.map(({ role }) => ({
       ))
     }
   </ul>
-</Card>
 
 <style>
   .lede {
-    margin-bottom: 0.8rem;
+    margin-bottom: 0.6rem;
+    color: var(--ink-2);
+  }
+
+  .degrees {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   h3 {
@@ -58,6 +64,7 @@ const items = roles.map(({ role }) => ({
   }
 
   .degrees .meta {
-    font-weight: 400;
+    color: var(--ink-3);
+    font-size: 0.8rem;
   }
 </style>

@@ -1,0 +1,108 @@
+---
+// The CV lines filed under one section. Where the land is drawn, each line's button is the
+// name beside its peak and opens it; the text itself stays here for screen readers and
+// search engines, and is what everyone reads where the land can't be drawn.
+import { orgOf, type MappedPassage } from '../data/map';
+import { modelFor, shortName } from '../data/land';
+
+interface Props {
+  evidence: MappedPassage[];
+}
+const { evidence } = Astro.props;
+---
+
+<ul class="peaks">
+  {
+    evidence.map((p) => (
+      <li>
+        <button type="button" data-peak={p.id} class:list={{ opens: modelFor(p.title) }}>
+          {shortName(p.title)}
+        </button>
+        <span class="title">{p.title}</span>
+        <span class="line">
+          {p.source !== p.title && <span class="org">{orgOf(p.source)}</span>}
+          {p.text}
+        </span>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .peaks {
+    display: grid;
+    gap: 1rem;
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: 0 var(--gutter) 2rem;
+    list-style: none;
+  }
+
+  .title {
+    display: block;
+    font-weight: 650;
+  }
+
+  .line {
+    display: block;
+    color: var(--ink-2);
+  }
+
+  .org {
+    display: block;
+    color: var(--ink-3);
+    font-size: var(--step--1);
+  }
+
+  :global(html:not(.land)) [data-peak],
+  :global(.land) .title {
+    display: none;
+  }
+
+  :global(.land) .peaks {
+    position: absolute;
+    inset: 0 auto auto 0;
+    padding: 0;
+  }
+
+  :global(.land) .line {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  [data-peak] {
+    min-height: 40px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+    opacity: var(--named, 0);
+    pointer-events: none;
+  }
+
+  :global([data-live]) [data-peak] {
+    pointer-events: auto;
+  }
+
+  [data-peak]:hover {
+    color: var(--shu);
+  }
+
+  /* A red mark: this mountain opens. */
+  .opens::before {
+    content: '';
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: var(--shu);
+    vertical-align: 0.04em;
+  }
+</style>

@@ -1,5 +1,5 @@
 ---
-// A list whose items each light something on the map: pointing at one (hover, focus or
+// A list whose items each light something in the land: pointing at one (hover, focus or
 // tap) emphasises it; see src/scripts/ui/pointable-list.ts. Used by the "How I work"
 // principles and the Experience card's roles.
 export interface Item {
@@ -9,9 +9,7 @@ export interface Item {
   text: string;
   /** A second, quieter line, e.g. a theme's tools. */
   detail?: string;
-  /** A swatch before the title, for items that have a colour on the map. */
-  color?: string;
-  /** Read out after the item, for what only the map shows. */
+  /** Read out after the item, for what only the picture shows. */
   note?: string;
 }
 
@@ -29,7 +27,6 @@ const { items, compact = false } = Astro.props;
       <li>
         <button type="button" class="item" data-item={i} aria-pressed="false">
           <span class="title">
-            {item.color && <span class="swatch" style={`--c:${item.color}`} aria-hidden="true" />}
             {item.title}
           </span>
           {item.meta && <span class="meta">{item.meta}</span>}
@@ -45,8 +42,8 @@ const { items, compact = false } = Astro.props;
 <style>
   .pointables {
     display: grid;
-    gap: 0.25rem;
-    margin: 0;
+    gap: 0.15rem;
+    margin: 0 0 0 -0.75rem;
     padding: 0;
     list-style: none;
   }
@@ -55,8 +52,7 @@ const { items, compact = false } = Astro.props;
     display: block;
     min-height: var(--tap);
     padding: 0.5rem 0.75rem;
-    margin-inline: -0.75rem;
-    width: calc(100% + 1.5rem);
+    width: 100%;
     border: 0;
     border-radius: 8px;
     background: none;
@@ -78,14 +74,6 @@ const { items, compact = false } = Astro.props;
     font-weight: 650;
   }
 
-  .swatch {
-    flex: none;
-    width: 0.6rem;
-    height: 0.6rem;
-    border-radius: 50%;
-    background: var(--c);
-  }
-
   .text,
   .detail {
     display: block;
@@ -103,13 +91,13 @@ const { items, compact = false } = Astro.props;
     font-weight: 400;
   }
 
-  .compact .text,
-  .compact .detail {
+  :global(.land) .compact .text,
+  :global(.land) .compact .detail {
     display: none;
   }
 
-  .compact .item[aria-pressed='true'] .text,
-  .compact .item[aria-pressed='true'] .detail {
+  :global(.land) .compact .item[aria-pressed='true'] .text,
+  :global(.land) .compact .item[aria-pressed='true'] .detail {
     display: block;
     margin-top: 0.25rem;
   }
@@ -128,16 +116,16 @@ const { items, compact = false } = Astro.props;
     color: var(--ink-2);
   }
 
-  /* Stacked (same query as src/scripts/layout.ts): titles only, so the map keeps the top
+  /* Portrait: titles only, so the land keeps the top
      of the screen; tapping an item shows the rest. */
-  @media (max-width: 959px) and (min-height: 501px) {
-    .text,
-    .detail {
+  @media (max-aspect-ratio: 1/1) {
+    :global(.land) .text,
+    :global(.land) .detail {
       display: none;
     }
 
-    .item[aria-pressed='true'] .text,
-    .item[aria-pressed='true'] .detail {
+    :global(.land) .item[aria-pressed='true'] .text,
+    :global(.land) .item[aria-pressed='true'] .detail {
       display: block;
       margin-top: 0.25rem;
     }

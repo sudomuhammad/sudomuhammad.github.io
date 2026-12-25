@@ -1,10 +1,11 @@
 // The scroll story, derived once from the CV and the map. Astro renders the
-// cards from it and the browser builds each step's scene from it, so the two
+// text from it and the browser builds each step's camera shot from it, so the two
 // can't drift apart.
 import { approach } from './approach';
 import { chapterCopy } from './copy';
 import { education, roles, skills, sourceOf, type Education, type Role } from './cv';
-import { mappedPassages, passages, passagesFrom, themes, type MappedPassage, type Theme } from './map';
+import { ranges } from './land';
+import { mappedPassages, passagesFrom, type MappedPassage, type Theme } from './map';
 
 /** A "How I work" principle with its evidence resolved to map passages. */
 export interface Principle {
@@ -13,7 +14,7 @@ export interface Principle {
   evidence: MappedPassage[];
 }
 
-/** A role on the Experience card, with the passages it lights on the map. */
+/** A role on the Experience card, with the passages whose peaks it lights. */
 export interface RoleEntry {
   role: Role;
   passages: number[];
@@ -22,10 +23,12 @@ export interface RoleEntry {
 export type Step =
   | { kind: 'intro'; id: string }
   | { kind: 'chapter'; id: string; chapter: ChapterId }
-  | { kind: 'section'; id: string; theme: Theme; evidence: MappedPassage[]; skills: string[] }
+  | { kind: 'section'; id: string; name: string; theme: Theme; evidence: MappedPassage[]; skills: string[] }
   | { kind: 'approach'; id: string; principles: Principle[] }
   | { kind: 'experience'; id: string; roles: RoleEntry[]; education: Education[] }
   | { kind: 'method'; id: string }
+  | { kind: 'yours'; id: string }
+  | { kind: 'painter'; id: string }
   | { kind: 'contact'; id: string };
 
 export type ChapterId = keyof typeof chapterCopy;
@@ -39,12 +42,13 @@ export interface Chapter {
   steps: Step[];
 }
 
-// ------------------------------------------------------------------ work: one step per section, in themes.json order
+// ------------------------------------------------------------------ work: one step per section, in the order the journey visits them (land.ts)
 // Every bullet point and the MSc appear under exactly one section, so the sections together
 // carry the whole CV's detail; the Experience card only needs titles and dates.
-const sectionSteps: Step[] = themes.map((theme) => ({
+const sectionSteps: Step[] = ranges.map(({ theme, name }) => ({
   kind: 'section',
   id: `work-${theme.key}`,
+  name,
   theme,
   evidence: mappedPassages.filter((p) => p.theme === theme.id && (p.kind === 'point' || p.kind === 'education')),
   skills: skills.find((s) => s.theme === theme.key)?.items ?? [],
@@ -80,7 +84,7 @@ export const chapters: Chapter[] = [
     steps: [{ kind: 'experience', id: 'experience', roles: roleEntries, education }],
   },
   { id: 'method', ...chapterCopy.method, steps: [{ kind: 'method', id: 'method' }] },
-  { id: 'contact', ...chapterCopy.contact, steps: [{ kind: 'contact', id: 'contact' }] },
+  { id: 'contact', ...chapterCopy.contact, steps: [{ kind: 'yours', id: 'yours' }, { kind: 'painter', id: 'painter' }, { kind: 'contact', id: 'contact' }] },
 ];
 
 export const introStep: Step = { kind: 'intro', id: 'top' };
@@ -89,43 +93,3 @@ const orderedSteps: Step[] = [introStep, ...chapters.flatMap((c) => c.steps)];
 
 /** Every step, in scroll order, by id. */
 export const stepsById = new Map<string, Step>(orderedSteps.map((step) => [step.id, step]));
-
-// ------------------------------------------------------------------ reading progress
-// A scroll story has no visible page length, so the page shows how far through it the
-// reader is, counted as the CV tokens (MiniLM WordPiece) its cards have shown so far.
-
-const tokensOf = new Map(passages.map((p) => [p.id, p.tokens]));
-const sum = (ids: number[]) => [...new Set(ids)].reduce((n, id) => n + (tokensOf.get(id) ?? 0), 0);
-const contextOf = (role: Role) => passagesFrom(sourceOf(role)).filter((p) => p.kind === 'context');
-
-const TOKENS_SHOWN: { [K in Step['kind']]: (step: Extract<Step, { kind: K }>) => number } = {
-  intro: () => 0,
-  chapter: () => 0,
-  section: (step) => sum(step.evidence.map((p) => p.id)),
-  approach: (step) => sum(step.principles.flatMap((p) => p.evidence.map((e) => e.id))),
-  experience: (step) => sum(step.roles.flatMap(({ role }) => contextOf(role).map((p) => p.id))),
-  method: () => 0,
-  contact: () => 0,
-};
-
-const tokensShown = (step: Step) => (TOKENS_SHOWN[step.kind] as (s: Step) => number)(step);
-
-export interface Progress {
-  /** Tokens shown by this step and every step before it. */
-  read: number;
-  /** The chapter the step belongs to, for the label; null for the intro. */
-  chapter: string | null;
-}
-
-export const READING_TOTAL = orderedSteps.reduce((n, step) => n + tokensShown(step), 0);
-
-export const progressById: Map<string, Progress> = (() => {
-  const chapterOf = new Map(chapters.flatMap((c) => c.steps.map((s) => [s.id, c.nav] as const)));
-  let read = 0;
-  return new Map(
-    orderedSteps.map((step) => {
-      read += tokensShown(step);
-      return [step.id, { read, chapter: chapterOf.get(step.id) ?? null }];
-    }),
-  );
-})();

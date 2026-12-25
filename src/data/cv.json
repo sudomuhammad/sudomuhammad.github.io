@@ -268,10 +268,6 @@
       "context": "Python, machine learning and deep learning to speed up data collection and research at an early-stage start-up.",
       "points": [
         {
-          "title": "Web scraper, 500k records",
-          "text": "Developed a Python web scraper that collected over half a million descriptions and stock quotes."
-        },
-        {
           "title": "ML and image models",
           "text": "Designed and built the start-up’s machine-learning models on my own, and tested CNN image models (VGG-16, Inception)."
         }

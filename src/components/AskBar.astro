@@ -1,5 +1,5 @@
 ---
-// The ask bar: collapsed to a pill until opened; answers grow upwards above the input.
+// The ask panel, opened from the top bar. Answers appear above the input, beside the land.
 interface Props {
   suggestions: string[];
 }
@@ -7,11 +7,6 @@ const { suggestions } = Astro.props;
 ---
 
 <div class="ask" data-ask data-open="false">
-  <button type="button" class="pill" data-open>
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
-    Ask about my work
-  </button>
-
   <div class="panel" role="search" aria-label="Ask about my work">
     <div class="thread" data-thread aria-live="polite"></div>
     <div class="suggestions">
@@ -34,52 +29,29 @@ const { suggestions } = Astro.props;
 <style>
   .ask {
     position: fixed;
-    left: 50%;
-    bottom: var(--ask-bottom);
-    z-index: 3;
-    width: min(42rem, calc(100vw - 2rem));
-    transform: translateX(-50%);
-    display: grid;
-    justify-items: center;
-  }
-
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: var(--tap);
-    padding: 0 1.2rem;
-    border: 1px solid var(--rule);
-    border-radius: 999px;
-    background: var(--ground-raised);
-    color: var(--ink);
-    font: inherit;
-    font-weight: 600;
-    box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
-    cursor: pointer;
+    left: var(--gutter);
+    top: 50%;
+    z-index: 4;
+    width: min(27rem, calc(100vw - 2rem));
+    transform: translateY(-50%);
   }
 
   .panel {
-    display: none;
-    width: 100%;
-    gap: 0.6rem;
-    padding: 0.9rem;
-    border: 1px solid var(--rule);
-    border-radius: 16px;
-    background: var(--ground-raised);
-    box-shadow: 0 18px 50px rgb(0 0 0 / 0.45);
-  }
-
-  .ask[data-open='true'] .pill {
-    display: none;
-  }
-
-  .ask[data-open='true'] .panel {
     display: grid;
+    gap: 0.7rem;
+    padding: 1rem;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--ground-raised);
+    box-shadow: 0 18px 50px rgb(60 50 30 / 0.16);
+  }
+
+  .ask[data-open='false'] {
+    display: none;
   }
 
   .thread {
-    max-height: min(46vh, 26rem);
+    max-height: calc(100svh - 21rem);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -123,9 +95,8 @@ const { suggestions } = Astro.props;
 
   .suggestions {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.4rem;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 
   .suggestion {
@@ -209,7 +180,26 @@ const { suggestions } = Astro.props;
     cursor: pointer;
   }
 
-  @media (max-width: 959px) {
+  /* Portrait: along the bottom, under the picture. */
+  @media (max-aspect-ratio: 1/1) {
+    .ask {
+      left: 1rem;
+      top: auto;
+      bottom: 1rem;
+      width: calc(100vw - 2rem);
+      transform: none;
+    }
+
+    .thread {
+      max-height: calc(50svh - 13rem);
+    }
+
+    .suggestions {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
     .suggestion {
       min-height: var(--tap);
     }

@@ -1,6 +1,6 @@
 ---
 import { CV_PDF, person } from '../../data/cv';
-import Card from '../Card.astro';
+import { yours } from '../../data/copy';
 
 interface Props {
   headingId: string;
@@ -10,24 +10,32 @@ interface Props {
 const { headingId, title, lede } = Astro.props;
 ---
 
-<Card wide labelledby={headingId}>
-  <h2 id={headingId}>{title}</h2>
+<h2 id={headingId} class="big">{title}</h2>
   <p>{lede} I’m based in the UK and open to relocation.</p>
   <p class="email"><a href={`mailto:${person.email}`}>{person.email}</a></p>
   <p class="links">
     <a class="button" href={person.linkedin} rel="noopener">LinkedIn</a>
     <a class="button" href={CV_PDF} download>Download CV</a>
+    <button type="button" class="button land-only" data-save-print>Save your print</button>
   </p>
-</Card>
+<p class="made land-only" data-made>{yours.made(0)}</p>
 
 <style>
+  .made {
+    margin-top: 1.2rem;
+    color: var(--ink-3);
+    font-size: var(--step--1);
+  }
+
   .links {
+    margin-top: 0.8rem;
     display: flex;
     flex-wrap: wrap;
     gap: 0.6rem;
   }
 
   .email {
+    margin-top: 0.8rem;
     font-size: var(--step-1);
     font-weight: 650;
   }
@@ -37,9 +45,8 @@ const { headingId, title, lede } = Astro.props;
     align-items: center;
     min-height: var(--tap);
     color: var(--ink);
-    text-decoration-color: var(--accent-warm);
+    text-decoration-color: var(--shu);
     text-decoration-thickness: 2px;
     overflow-wrap: anywhere; /* the address is one long word; let it break when text is enlarged */
   }
-
 </style>

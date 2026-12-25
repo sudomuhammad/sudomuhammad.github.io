@@ -1,7 +1,6 @@
 ---
-// "How I work": pointing at a principle lights its evidence on the map.
+// "How I work": pointing at a principle lights the peaks that show it.
 import type { Principle } from '../../data/story';
-import Card from '../Card.astro';
 import Pointables from '../Pointables.astro';
 
 interface Props {
@@ -18,7 +17,5 @@ const items = principles.map((p) => ({
 }));
 ---
 
-<Card labelledby={headingId}>
-  <h2 id={headingId}>{title}</h2>
-  <Pointables items={items} />
-</Card>
+<h2 id={headingId}>{title}</h2>
+<Pointables items={items} />

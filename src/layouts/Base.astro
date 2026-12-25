@@ -13,7 +13,7 @@ interface Props {
 
 const { title, description, noindex = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const image = new URL('/og.png', Astro.site);
+const image = new URL('/og.jpg', Astro.site);
 
 // Who the page is about, for search engines. Public contact only: email and LinkedIn.
 const personData = {
@@ -33,7 +33,7 @@ const personData = {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#15171b" />
+    <meta name="theme-color" content="#f3efe4" />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -48,8 +48,14 @@ const personData = {
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
     <script is:inline>
-      // Decide before first paint whether the token intro runs, so the headline doesn't flash.
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('intro');
+      // html.land lays the page out for the drawn land; without it the page is a still picture
+      // and plain text. Decided before first paint so nothing jumps, and taken back if the
+      // script that draws hasn't started after a while (stage.ts sets data-tone when it does).
+      if (window.WebGL2RenderingContext) {
+        const root = document.documentElement;
+        root.classList.add('land');
+        setTimeout(() => root.dataset.tone || root.classList.remove('land'), 9000);
+      }
     </script>
   </head>
   <body>

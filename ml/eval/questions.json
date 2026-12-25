@@ -14,7 +14,6 @@
     { "q": "Can he deploy services to the cloud?", "answers": ["APIs and deployment"] },
     { "q": "Has he migrated a database?", "answers": ["MSSQL to PostgreSQL migration"] },
     { "q": "Any computer vision experience?", "answers": ["ML and image models"] },
-    { "q": "Has he collected data from websites?", "answers": ["Web scraper, 500k records"] },
     { "q": "Has he built analytics that non-technical staff can query?", "answers": ["Conversational analytics"] },
     { "q": "Has he automated reporting?", "answers": ["Fleet utilisation system"] },
     { "q": "What did he study at postgraduate level?", "answers": ["MSc Artificial Intelligence & Applications"] },
