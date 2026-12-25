@@ -1,10 +1,8 @@
-// The ask bar: a question box at the bottom of the screen whose answers grow
-// upwards from it, so asking and answering happen in one place.
+// The ask panel: a question box whose answers appear above it, beside the peaks they
+// came from.
 import { orgOf, passages } from '../../data/map';
 import type { SearchResult, SearchService } from '../search/search-service';
 import type { LoadStatus } from '../search/semantic';
-import { OVERVIEW } from '../map/scene';
-import type { MapStage } from '../map/stage';
 import { html } from './html';
 
 const passageById = new Map(passages.map((p) => [p.id, p]));
@@ -18,11 +16,17 @@ const STATUS_TEXT: { [K in LoadStatus['state']]?: (s: Extract<LoadStatus, { stat
 export const statusText = (s: LoadStatus): string | null =>
   (STATUS_TEXT[s.state] as ((s: LoadStatus) => string) | undefined)?.(s) ?? null;
 
+interface Land {
+  /** Make room for the panel beside the land. */
+  setAsking(open: boolean): void;
+  /** Drop the question beside the passages that answer it; null clears it. */
+  ask(passages: number[] | null, from?: { x: number; y: number }): void;
+}
+
 interface Options {
-  stage: MapStage;
+  /** The drawn land, while there is one. */
+  land: () => Land | null;
   search: SearchService;
-  /** Called when the answer is cleared, so the story can restore its scene. */
-  onDismiss: () => void;
 }
 
 export class AskBar {
@@ -31,6 +35,8 @@ export class AskBar {
   private readonly status: HTMLElement;
   /** Submits a typed question; suggestions answer on click. Disabled while the box is empty. */
   private readonly send: HTMLButtonElement;
+  /** What opened the panel, to hand keyboard focus back to. */
+  private opener: HTMLElement | null = null;
   private latest = '';
   private latestWasSemantic = false;
 
@@ -51,9 +57,11 @@ export class AskBar {
     if (text) this.status.textContent = text;
   }
 
-  open(focus = true): void {
+  open(opener: HTMLElement): void {
+    this.opener = opener;
     this.root.dataset.open = 'true';
-    if (focus) this.input.focus();
+    this.options.land()?.setAsking(true);
+    this.input.focus({ preventScroll: true });
     void this.upgradeWhenReady();
   }
 
@@ -63,11 +71,12 @@ export class AskBar {
     if (ready && this.latest && !this.latestWasSemantic) await this.answer(this.latest);
   }
 
-  /** Collapse back to the pill, handing keyboard focus to it so it isn't lost with the panel. */
+  /** Hand keyboard focus back to whatever opened the panel, so it isn't lost with it. */
   close(): void {
     this.root.dataset.open = 'false';
     this.clear();
-    this.root.querySelector<HTMLButtonElement>('[data-open]')?.focus();
+    this.options.land()?.setAsking(false);
+    this.opener?.focus({ preventScroll: true });
   }
 
   private bind(): void {
@@ -76,13 +85,11 @@ export class AskBar {
       const question = this.input.value.trim();
       if (question) void this.answer(question);
     });
-    this.input.addEventListener('focus', () => this.open(false));
     this.input.addEventListener('input', () => {
       const empty = !this.input.value.trim();
       this.send.disabled = empty;
       if (empty) this.clear();
     });
-    this.root.querySelector('[data-open]')?.addEventListener('click', () => this.open());
     this.root.querySelector('[data-close]')?.addEventListener('click', () => this.close());
     this.root.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.root.dataset.open === 'true') {
@@ -94,7 +101,6 @@ export class AskBar {
       button.addEventListener('click', () => {
         this.input.value = button.dataset.question!;
         this.send.disabled = false;
-        this.open(false);
         void this.answer(this.input.value);
       }),
     );
@@ -107,20 +113,15 @@ export class AskBar {
     this.latestWasSemantic = result.semantic;
     this.render(question, result);
     const ids = result.hits.map((h) => h.id);
-    const { stage } = this.options;
-    // No matches: nothing to show on the map, so the story's own scene comes back.
-    if (!ids.length) return this.options.onDismiss();
-    // Only the matches are named, so the answer reads clearly over whatever was on screen.
-    stage.apply({ ...OVERVIEW, lit: ids, labels: { kind: 'none' } });
     const bar = this.input.getBoundingClientRect();
-    stage.ask(ids, { x: bar.left + bar.width / 2, y: bar.top });
+    this.options.land()?.ask(ids, { x: bar.left + bar.width / 2, y: bar.top });
   }
 
   private clear(): void {
     if (!this.latest) return;
     this.latest = '';
     this.thread.innerHTML = '';
-    this.options.onDismiss();
+    this.options.land()?.ask(null);
   }
 
   private render(question: string, { hits, semantic }: SearchResult): void {

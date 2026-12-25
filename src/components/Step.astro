@@ -1,73 +1,127 @@
 ---
-// One scroll step: a screen-tall band holding one card. The story controller marks
-// the step in the middle of the viewport with data-active; the others recede.
+// One step of the story. Where the land is drawn, its text pins to the screen while the
+// page scrolls past, and the camera holds; the next step's text arrives as the camera
+// travels. Everywhere else a step is an ordinary block of text.
 interface Props {
   id: string;
-  /** Where the card sits: beside the map (default) or centred, e.g. under particle text. */
-  align?: 'side' | 'centre';
+  /** low: a few lines at the bottom left. side: a column beside the land. print: beside the sheet. */
+  place?: 'low' | 'side' | 'print';
+  as?: 'div' | 'section';
+  labelledby?: string;
 }
-const { id, align = 'side' } = Astro.props;
+const { id, place = 'side', as: Tag = 'div', labelledby } = Astro.props;
 ---
 
-<div class:list={['step', align]} id={id} data-step={id}>
-  <slot />
-</div>
+<Tag class:list={['step', place]} id={id} data-step={id} aria-labelledby={labelledby}>
+  <div class="pin">
+    <div class="panel" data-panel>
+      <slot />
+    </div>
+    <slot name="peaks" />
+  </div>
+</Tag>
 
 <style>
-  /* Each layout only sets the step's padding; the card's height cap follows from it, so a
-     card never runs under the top bar or the ask button and scrolls inside itself instead. */
-  .step {
-    --pad-top: 5rem;
-    --pad-bottom: 5rem;
-    --pad-inline: var(--gutter);
+  .panel {
+    max-width: 44rem;
+    margin-inline: auto;
+    padding: 2.5rem var(--gutter);
+  }
+
+  /* The first screen stands over the still picture. */
+  :global(html:not(.land)) .step#top .panel {
+    display: grid;
+    align-content: end;
     min-height: 100svh;
+    max-width: none;
+  }
+
+  :global(html:not(.land)) .step#yours,
+  :global(html:not(.land)) .step#painter {
+    display: none;
+  }
+
+  /* ---------------------------------------------------------------- with the land */
+  :global(.land) .step {
+    /* A screen of travel, plus this much stillness. */
+    min-height: 165svh;
+    pointer-events: none; /* only text and names catch the pointer; the rest is water */
+  }
+
+  /* As tall as the screen gets: any shorter, and a phone whose address bar has slid away
+     couldn't scroll far enough to finish the last move. */
+  :global(.land) .step#contact {
+    min-height: 100lvh;
+  }
+
+  :global(.land) .pin {
+    position: sticky;
+    top: 0;
+    height: 100svh;
     display: flex;
-    align-items: center;
-    padding: var(--pad-top) var(--pad-inline) var(--pad-bottom);
-    pointer-events: none; /* only cards catch the pointer; the map stays hoverable */
+    padding: 5rem var(--gutter) max(6vh, 2rem);
   }
 
-  .step > :global(*) {
-    max-height: calc(100svh - var(--pad-top) - var(--pad-bottom));
+  :global(.land) .panel {
+    /* Room for focus rings and highlighted rows, which a box that can scroll would cut off. */
+    --room: 18px;
+    width: calc(27rem + 2 * var(--room));
+    max-width: calc(100% + 2 * var(--room));
+    max-height: 100%;
+    margin: 0 calc(-1 * var(--room));
+    padding: 6px var(--room);
     overflow-y: auto;
-    overscroll-behavior: contain;
-    opacity: 0.25;
-    transition: opacity 400ms ease-out;
+    scrollbar-width: thin;
+    opacity: var(--shown, 1);
   }
 
-  .step[data-active] > :global(*) {
-    opacity: 1;
+  :global(.land) .step[data-live] .panel {
+    pointer-events: auto;
   }
 
-  .step.centre {
-    --pad-bottom: 8rem;
-    justify-content: center;
+  :global(.land) .low .pin {
     align-items: flex-end;
   }
 
-  /* Stacked (phones held upright; same query as src/scripts/layout.ts): cards sit low so
-     the map has the top of the screen, clear of the ask button below them. */
-  @media (max-width: 959px) and (min-height: 501px) {
-    .step {
-      --pad-top: max(5rem, 40svh); /* the map always keeps the top of the screen */
-      --pad-bottom: calc(var(--ask-bottom) + var(--tap) + 1.25rem);
-      --pad-inline: 1rem;
+  :global(.land) .low .panel {
+    width: calc(38rem + 2 * var(--room));
+  }
+
+  :global(.land) .side .pin,
+  :global(.land) .print .pin {
+    align-items: center;
+  }
+
+  /* The stage measures the print and says where it ends (stage.ts, placeSeal). */
+  :global(.land) .print .panel {
+    width: calc(min(27rem, var(--sheet-left, 50vw) - var(--gutter) - 2.5rem) + 2 * var(--room));
+  }
+
+  /* Portrait: the picture above, the text below. */
+  @media (max-aspect-ratio: 1/1) {
+    :global(.land) .pin {
+      padding: 4.5rem 1.25rem 1.5rem;
+    }
+
+    :global(.land) .panel {
+      width: calc(100% + 2 * var(--room));
+    }
+
+    :global(.land) .side .pin {
       align-items: flex-end;
     }
-  }
 
-  /* Short screens (phones turned sideways): cards stay beside the map, centred. */
-  @media (max-height: 500px) {
-    .step,
-    .step.centre {
-      --pad-bottom: 4.5rem;
-      align-items: center;
+    :global(.land) .side .panel {
+      max-height: 50svh;
     }
-  }
 
-  @media (prefers-reduced-motion: reduce) {
-    .step > :global(*) {
-      transition: none;
+    :global(.land) .print .pin {
+      align-items: flex-start;
+      padding-top: calc(var(--sheet-bottom, 52svh) + 1.25rem);
+    }
+
+    :global(.land) .print .panel {
+      width: calc(100% + 2 * var(--room));
     }
   }
 </style>

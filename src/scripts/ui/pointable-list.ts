@@ -1,5 +1,5 @@
-// A card whose items light something on the map when pointed at: the "How I work"
-// principles (their evidence) and the skill themes (their part of the map).
+// A list whose items light peaks when pointed at: the "How I work" principles (their
+// evidence) and the Experience roles (the work that came from them).
 // Hover and keyboard focus preview an item; a click or tap pins it until clicked again.
 
 export class PointableList {

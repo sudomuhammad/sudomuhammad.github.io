@@ -1,7 +1,8 @@
 ---
-// A chapter of the story: its steps, each rendered by the card for its kind.
+// A chapter of the story: its steps, each rendered by the component for its kind.
 import type { Chapter } from '../data/story';
-import Card from './Card.astro';
+import { chapterCopy, painter, yours } from '../data/copy';
+import Peaks from './Peaks.astro';
 import Step from './Step.astro';
 import ApproachCard from './cards/ApproachCard.astro';
 import ContactCard from './cards/ContactCard.astro';
@@ -14,36 +15,42 @@ interface Props {
 }
 const { chapter } = Astro.props;
 const headingId = `${chapter.id}-title`;
+const place = { intro: 'low', chapter: 'low', section: 'low', yours: 'low', painter: 'print', contact: 'print', approach: 'side', experience: 'side', method: 'side' } as const;
 ---
 
 <section class="chapter" aria-labelledby={headingId}>
   {
     chapter.steps.map((step) => (
-      <Step id={step.id} align={step.kind === 'contact' ? 'centre' : 'side'}>
+      <Step id={step.id} place={place[step.kind]}>
         {step.kind === 'chapter' && (
-          <Card labelledby={headingId}>
-            <h2 id={headingId} class="chapter-title">
-              {chapter.title}
-            </h2>
-            <p>{chapter.lede}</p>
-          </Card>
+          <>
+            <h2 id={headingId} class="big">{chapter.title}</h2>
+            <p>
+              {chapter.lede} <span class="land-only">{chapterCopy.work.landLede}</span>
+            </p>
+          </>
         )}
-        {step.kind === 'section' && <SectionCard theme={step.theme} evidence={step.evidence} skills={step.skills} />}
+        {step.kind === 'section' && <SectionCard name={step.name} theme={step.theme} skills={step.skills} />}
+        {step.kind === 'section' && <Peaks slot="peaks" evidence={step.evidence} />}
         {step.kind === 'approach' && <ApproachCard headingId={headingId} title={chapter.title} principles={step.principles} />}
         {step.kind === 'experience' && (
-          <ExperienceCard headingId={headingId} title={chapter.title} lede={chapter.lede} roles={step.roles} education={step.education} />
+          <ExperienceCard headingId={headingId} title={chapter.title} lede={chapterCopy.experience.landLede} roles={step.roles} education={step.education} />
         )}
         {step.kind === 'method' && <MethodCard headingId={headingId} title={chapter.title} />}
+        {step.kind === 'yours' && (
+          <>
+            <h2 class="big">{yours.title}</h2>
+            <p data-yours>{yours.text(0)}</p>
+          </>
+        )}
+        {step.kind === 'painter' && (
+          <>
+            <h2 class="big">{painter.title}</h2>
+            <p>{painter.text}</p>
+          </>
+        )}
         {step.kind === 'contact' && <ContactCard headingId={headingId} title={chapter.title} lede={chapter.lede} />}
       </Step>
     ))
   }
 </section>
-
-<style>
-  .chapter-title {
-    font-size: var(--step-3);
-    letter-spacing: -0.035em;
-    font-variation-settings: 'wdth' 85;
-  }
-</style>

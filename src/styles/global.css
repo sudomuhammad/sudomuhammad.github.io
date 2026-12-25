@@ -1,21 +1,19 @@
 :root {
-  /* Shared layout values: the ask button's distance from the bottom, and the minimum
-     size of anything tappable. */
-  --ask-bottom: clamp(1rem, 3vh, 1.75rem);
+  /* The minimum size of anything tappable. */
   --tap: 44px;
 
-  --ground: #15171b;
-  --ground-raised: #1d2026;
-  --ink: #eceef1;
-  --ink-2: #b4bac3;
-  --ink-3: #8b929d;
-  --rule: #2b2f36;
-  --grid: #22262c;
-  --noise: #4b515b;
+  /* Washi paper and sumi ink. The shaders mix the same two (src/scripts/land/shaders.ts). */
+  --ground: #f3efe4;
+  --ground-raised: #faf7ef;
+  --ink: #1a1a1d;
+  --ink-2: #45434a;
+  --ink-3: #65616a;
+  --rule: #d6cfbe;
 
-  /* Interface accents. Section colours are data (src/data/themes.json), not tokens. */
-  --accent: #7392ff; /* focus ring, selection, form accents */
-  --accent-warm: #ff6a4d; /* caret, the email address's underline */
+  /* Vermilion, as in a seal: the visitor's own marks, and whatever can be opened. */
+  --shu: #c8371f;
+  --on-shu: #fff3e6;
+  --accent: var(--shu);
 
   --sans: 'Bricolage Grotesque Variable', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
@@ -27,10 +25,23 @@
   --step-2: clamp(1.5rem, 1.3rem + 0.9vw, 2.1rem);
   --step-3: clamp(2.4rem, 1.7rem + 3.2vw, 4.75rem);
 
-  color-scheme: dark;
+  color-scheme: light;
   accent-color: var(--accent);
-  caret-color: var(--accent-warm);
-  scrollbar-color: #3a3f48 var(--ground);
+  caret-color: var(--accent);
+  scrollbar-color: #b9b19d var(--ground);
+}
+
+/* The finished print lies on a dark tray, so text beside it turns to paper. */
+html[data-tone='dark'] .topbar,
+.land #contact {
+  --ground: #0e1013;
+  --ground-raised: #171a1f;
+  --ink: #f3efe4;
+  --ink-2: #cfcabd;
+  --ink-3: #a8a498;
+  --rule: #34373d;
+  --accent: #ff8a72;
+  color: var(--ink);
 }
 
 *,
@@ -63,8 +74,8 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 45%, var(--ground));
-  color: #ffffff;
+  background: color-mix(in srgb, var(--accent) 28%, var(--ground));
+  color: var(--ink);
 }
 
 :focus-visible {
@@ -90,7 +101,7 @@ h2,
 h3 {
   margin: 0;
   font-weight: 650;
-  line-height: 1.08;
+  line-height: 1.05;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
@@ -112,16 +123,34 @@ p {
   border: 0;
 }
 
-/* Pill links: outlined, or ink-filled for the primary action. */
+h2 {
+  margin-bottom: 0.5rem;
+  font-size: var(--step-2);
+}
+
+h2.big {
+  font-size: var(--step-3);
+  letter-spacing: -0.03em;
+}
+
+/* Words and controls that only make sense while the land is being drawn. */
+html:not(.land) .land-only {
+  display: none;
+}
+
+/* Buttons and link-buttons: outlined, or ink-filled for the primary action. */
 .button {
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
   padding: 0 1.05rem;
   border: 1px solid var(--ink);
-  border-radius: 999px;
+  border-radius: 8px 6px 9px 7px;
+  background: none;
   color: var(--ink);
+  font: inherit;
   font-weight: 600;
+  cursor: pointer;
   text-decoration: none;
   transition:
     background-color 160ms ease-out,

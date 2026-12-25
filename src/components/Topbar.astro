@@ -2,7 +2,7 @@
 import { person } from '../data/cv';
 import { chapters } from '../data/story';
 
-// Desktop shows the links inline; phones fold the same links into a native <details> menu.
+// Wide screens show the links inline; phones fold the same links into a native <details> menu.
 const links = chapters.map((c) => ({ href: `#${c.id}`, label: c.nav }));
 ---
 
@@ -11,7 +11,6 @@ const links = chapters.map((c) => ({ href: `#${c.id}`, label: c.nav }));
   <nav aria-label="Chapters">
     <ul class="inline">
       {links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
-      <li><button type="button" data-open-ask>Ask</button></li>
     </ul>
     <details class="menu">
       <summary>Menu</summary>
@@ -19,6 +18,7 @@ const links = chapters.map((c) => ({ href: `#${c.id}`, label: c.nav }));
         {links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
       </ul>
     </details>
+    <button type="button" class="ask-button" data-open-ask>Ask my CV</button>
   </nav>
 </header>
 
@@ -39,7 +39,35 @@ const links = chapters.map((c) => ({ href: `#${c.id}`, label: c.nav }));
     justify-content: space-between;
     gap: 1rem;
     padding: 0.9rem var(--gutter);
-    background: linear-gradient(var(--ground) 40%, transparent);
+    pointer-events: none; /* its empty middle is still water */
+    transition: opacity 300ms ease-out;
+  }
+
+  .topbar > :global(*) {
+    pointer-events: auto;
+  }
+
+  /* Patches of paper behind the words, so the menu can be read over ink. */
+  :global(.land) .brand,
+  :global(.land) .inline a,
+  :global(.land) .ask-button,
+  :global(.land) summary {
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--ground) 82%, transparent);
+  }
+
+  :global(html:not(.land)) .topbar {
+    background: linear-gradient(var(--ground) 55%, transparent);
+  }
+
+  .topbar[data-away] {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  nav {
+    display: flex;
+    gap: 0.4rem;
   }
 
   .brand {
@@ -97,7 +125,12 @@ const links = chapters.map((c) => ({ href: `#${c.id}`, label: c.nav }));
 
   summary {
     list-style: none;
-    border: 1px solid var(--rule);
+  }
+
+  .ask-button,
+  summary {
+    border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+    color: var(--ink);
   }
 
   summary::-webkit-details-marker {
@@ -114,7 +147,7 @@ const links = chapters.map((c) => ({ href: `#${c.id}`, label: c.nav }));
     border: 1px solid var(--rule);
     border-radius: 10px;
     background: var(--ground-raised);
-    box-shadow: 0 12px 30px rgb(0 0 0 / 0.4);
+    box-shadow: 0 12px 30px rgb(60 50 30 / 0.18);
   }
 
   @media (max-width: 719px) {

@@ -70,8 +70,10 @@ describe('keyword search (before the model loads)', () => {
     expect(retriever.keyword('Kubernetes')).toEqual([]);
   });
 
-  it('does not drag in "web" passages for AWS', () => {
-    expect(titlesOf(retriever.keyword('Can you deploy on AWS?'))).not.toContain('Web scraper, 500k records');
+  it('finds AWS by name, not by the "web" in Amazon Web Services', () => {
+    const hits = retriever.keyword('Can you deploy on AWS?');
+    expect(hits.length).toBeGreaterThan(0);
+    for (const { id } of hits) expect(passages[id].text).toMatch(/AWS|deploy/i);
   });
 
   it('drops incidental matches far weaker than the best one', () => {

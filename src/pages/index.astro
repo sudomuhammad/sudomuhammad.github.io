@@ -2,8 +2,7 @@
 import AskBar from '../components/AskBar.astro';
 import Chapter from '../components/Chapter.astro';
 import Intro from '../components/Intro.astro';
-import ReadingMeter from '../components/ReadingMeter.astro';
-import Stage from '../components/Stage.astro';
+import Land from '../components/Land.astro';
 import Topbar from '../components/Topbar.astro';
 import Base from '../layouts/Base.astro';
 import { askSuggestions, meta } from '../data/copy';
@@ -11,13 +10,12 @@ import { chapters } from '../data/story';
 ---
 
 <Base title={meta.title} description={meta.description}>
-  <Stage />
   <Topbar />
   <main class="story">
     <Intro />
     {chapters.map((chapter) => <Chapter chapter={chapter} />)}
   </main>
-  <ReadingMeter />
+  <Land />
   <AskBar suggestions={askSuggestions} />
 </Base>
 

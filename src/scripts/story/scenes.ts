@@ -1,76 +1,113 @@
-// What the map shows for each kind of story step. One builder per step kind;
-// each returns a complete scene, so nothing lingers from the previous step.
-import { person } from '../../data/cv';
-import { mappedPassages } from '../../data/map';
+// The camera's journey: one shot per step of the story. Everything here is in the land's
+// own units; where the text sits decides how far the picture moves aside for it.
 import type { Step } from '../../data/story';
-import { OVERVIEW, type Scene } from '../map/scene';
-import type { MapStage } from '../map/stage';
+import { FLAT, RAISED, type Pose, type Shot } from '../land/camera';
+import type { Point, Vec3 } from '../land/math';
+import type { Rect } from '../land/painter';
+import { besideRange, bestAngle, type Relief } from '../land/sight';
 
-export interface SceneContext {
-  stage: MapStage;
-  /** Sideways camera shift that keeps the subject clear of the step's card. */
-  cardShift: number;
-  /** Phone held upright: the map sits above the card, so long text is split to fit. */
-  stacked: boolean;
-  /** Which item in the active card the visitor is pointing at (e.g. a principle), if any. */
-  emphasis: number | null;
+export interface Lie {
+  /** Portrait screen: text sits under the picture instead of beside it. */
+  tall: boolean;
+  aspect: number;
+  /** World scale (terrain.ts). */
+  scale: number;
+  centre: (theme: number) => Point;
+  /** Summits of a section's named peaks; empty until the land has settled. */
+  peaks: (theme: number) => Vec3[];
+  relief: Relief | null;
+  visitor: Point;
+  /** The finished print, and the smaller sheet the artist is working on. */
+  sheet: Rect;
+  easel: Rect;
 }
 
-type Builders = { [K in Step['kind']]: (step: Extract<Step, { kind: K }>, ctx: SceneContext) => Scene };
+/** Which side each range is seen from, unless another side shows more of its peaks (sight.ts). */
+const YAW: Record<string, number> = { agents: 24, nlp: 30, context: 28, data: -14, eng: -22 };
 
-const passagesIn = (themeId: number) => mappedPassages.filter((p) => p.theme === themeId).map((p) => p.id);
+const flyAt = ([birdX, birdY, birdZ]: Vec3) => ({ birdX, birdY, birdZ });
 
-// The whole map beside a card. `cardShift` is half the card's share of the width, so the map is
-// centred in what's left (shift) and scaled to fit it (1 - card share).
-const shifted = (ctx: SceneContext) => ({ ...OVERVIEW.camera, zoom: 1 - 2 * ctx.cardShift, shift: ctx.cardShift });
+const shot = (from: Pose, change: Partial<Pose> = {}): Shot => ({ from, to: { ...from, ...change } });
 
-const builders: Builders = {
-  // The name leads; the map is a quiet, unlabelled backdrop until the visitor scrolls.
-  intro: () => ({ ...OVERVIEW, labels: { kind: 'none' }, fade: 0.35 }),
-
-  // The whole map with every principle's evidence lit; pointing at one narrows it to that one.
-  approach: ({ principles }, ctx) => {
-    const shown = ctx.emphasis === null ? principles : [principles[ctx.emphasis]];
-    return {
-      ...OVERVIEW,
-      camera: shifted(ctx),
-      lit: [...new Set(shown.flatMap((p) => p.evidence.map((e) => e.id)))],
-      labels: { kind: 'none' }, // lit passages are always named
-    };
-  },
-
-  chapter: (_, ctx) => ({ ...OVERVIEW, camera: shifted(ctx) }),
-
-  // Zoom to the section's part of the map and dim the rest; its evidence is ringed and named.
-  section: ({ theme, evidence }, ctx) => ({
-    ...OVERVIEW,
-    camera: ctx.stage.frame({ passages: passagesIn(theme.id) }, ctx.cardShift),
-    focus: [theme.id],
-    lit: evidence.map((p) => p.id),
-    labels: { kind: 'focus' },
-  }),
-
-  // The whole map; pointing at a role rings its work, so moving down the list shows the
-  // work moving across the map.
-  experience: ({ roles }, ctx) => ({
-    ...OVERVIEW,
-    camera: shifted(ctx),
-    lit: ctx.emphasis === null ? [] : roles[ctx.emphasis].passages,
-    labels: ctx.emphasis === null ? { kind: 'overview' } : { kind: 'none' },
-  }),
-
-  // The whole map, labelled: the thing the card describes.
-  method: (_, ctx) => ({ ...OVERVIEW, camera: shifted(ctx) }),
-
-  // Stacked, the address is split after the @ so it can be set large enough to read.
-  contact: (_, ctx) => ({
-    ...OVERVIEW,
-    text: ctx.stacked ? person.email.replace('@', '@\n').split('\n') : [person.email],
-  }),
-};
-
-export function sceneFor(step: Step, ctx: SceneContext): Scene {
-  const build = builders[step.kind] as (step: Step, ctx: SceneContext) => Scene;
-  return build(step, ctx);
+/** The whole land beside (or, on a phone, above) a column of text. */
+export function aside({ tall, scale }: Lie): Pose {
+  return tall
+    ? { ...RAISED, x: 0, y: 0.36, z: 0.1, distance: 2.35, pitch: 22, yaw: -4, right: 0, up: 0.5, birds: 0 }
+    : { ...RAISED, x: 0.45, y: 0.05, z: 0.1 * scale, distance: 2.95, pitch: 21, yaw: -5, right: 0.34, up: 0, ...flyAt([0.45, 0.05, 0.5]) };
 }
 
+/** Where the finished print is looked at from: straight above, framed by its sheet. */
+function printed({ tall, aspect, sheet }: Lie): Pose {
+  const zoom = tall ? 0.51 / sheet[2] : Math.max(1.32 / sheet[2], 1.02 / sheet[3]);
+  return {
+    ...FLAT,
+    x: tall ? 0 : 0.45,
+    y: tall ? 0.4 : 0.1,
+    distance: FLAT.distance * zoom,
+    right: sheet[0] / aspect,
+    up: sheet[1],
+    print: 1,
+    ...onSheet(sheet),
+  };
+}
+
+const onSheet = ([sheetX, sheetY, sheetW, sheetH]: Rect) => ({ sheetX, sheetY, sheetW, sheetH });
+
+export function shotFor(step: Step, lie: Lie): Shot {
+  const { tall, scale: u, centre, visitor, relief } = lie;
+  const back = tall ? 1.35 : 1;
+  switch (step.kind) {
+    case 'intro':
+      return shot(FLAT);
+
+    case 'chapter': {
+      const [x, y] = tall ? [0, 0.35] : [0.45, 0.05];
+      const k = tall ? 0.85 : 1;
+      const pose = { ...RAISED, x, y, z: 0.1, distance: 2.45 * k, pitch: 19, yaw: -6, right: 0, up: 0.18, ...flyAt([x, y, 0.5 * u]) };
+      return shot(pose, { y: y + 0.05, distance: 2.25 * k, pitch: 17, yaw: -2 });
+    }
+
+    case 'section': {
+      const [x, y] = centre(step.theme.id);
+      const start = { ...RAISED, x, y, z: 0.12 * u, distance: 1.7 * u * back, pitch: 14, yaw: YAW[step.theme.key] ?? 0, right: 0, up: tall ? 0.1 : -0.05 };
+      const peaks = lie.peaks(step.theme.id);
+      if (!relief || !peaks.length) return shot({ ...start, birds: 0 });
+      const middle = (k: 0 | 1) => peaks.reduce((n, p) => n + p[k], 0) / peaks.length;
+      const near = { ...start, x: middle(0), y: middle(1) };
+      const pose = { ...near, ...bestAngle(relief, near, peaks, lie.aspect) };
+      // Phones give the sky to the peaks' names, so the birds sit these out.
+      const flock = flyAt(besideRange(relief, pose, peaks, lie.aspect));
+      return shot({ ...pose, ...flock, birds: tall ? 0 : 1 }, { distance: pose.distance * 0.95, yaw: pose.yaw - Math.sign(pose.yaw) * 2 });
+    }
+
+    case 'approach':
+    case 'experience':
+      return shot(aside(lie), { yaw: 1, distance: aside(lie).distance * 0.97 });
+
+    // Half-way back to a drawing: the contour lines and the mountains they make, together.
+    case 'method':
+      return shot({ ...aside(lie), pitch: 50, rise: 0.62, ink: 0.3, mist: 0, birds: 0 }, { pitch: 44 });
+
+    case 'yours': {
+      const [x, y] = visitor;
+      return shot(
+        { ...RAISED, x, y, z: 0.11 * u, distance: 1.45 * u * back, pitch: 16, yaw: -10, right: 0, up: 0.08, ...flyAt([x - 0.14 * u, y, 0.36 * u]) },
+        { z: 0.12 * u, distance: 1.22 * u * back, pitch: 14, yaw: -3 },
+      );
+    }
+
+    // Step back, and the mountains are ink on a sheet of paper with someone working at it.
+    case 'painter': {
+      const [x, y] = visitor;
+      const [cx, cy, w] = lie.easel;
+      const pose = {
+        ...RAISED, x, y, z: 0.1 * u, distance: ((tall ? 1.9 : 3.3) * u) / w, pitch: 17, yaw: -4,
+        right: cx / lie.aspect, up: cy + (tall ? 0.03 : 0.1), birds: 0, print: 1, floor: 1, ...onSheet(lie.easel),
+      }; // prettier-ignore
+      return shot(pose, { distance: pose.distance * 1.04 });
+    }
+
+    case 'contact':
+      return shot(printed(lie));
+  }
+}
